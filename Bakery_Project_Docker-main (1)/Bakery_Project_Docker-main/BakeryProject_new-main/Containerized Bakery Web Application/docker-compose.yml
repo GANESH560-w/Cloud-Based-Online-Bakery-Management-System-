@@ -1,0 +1,47 @@
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: bakery_db
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: bakery_user
+      MYSQL_PASSWORD: bakery_pass
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./db/bakery_schema.sql:/docker-entrypoint-initdb.d/bakery_schema.sql:ro
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      DB_HOST: db
+      DB_USER: bakery_user
+      DB_PASS: bakery_pass
+      DB_NAME: bakery_db
+      PORT: 8080
+      NODE_ENV: production
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
